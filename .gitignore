@@ -1,0 +1,21 @@
+# Node
+node_modules/
+
+# Environment
+.env
+
+# Database
+planner.db
+tasks.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Ignore all PEM files
+*.pem

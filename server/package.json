@@ -1,0 +1,14 @@
+{
+  "name": "daily-planner-server",
+  "version": "1.0.0",
+  "description": "Backend server for daily planner app",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "echo \"No tests specified\" && exit 1"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "bonjour": "^3.5.0"
+  }
+}

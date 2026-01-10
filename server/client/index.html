@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Planner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <div class="container">
+    <h1 id="date"></h1>
+    <p id="status">Status: Connecting...</p>
+
+    <div class="add-project">
+      <input id="projectName" placeholder="New project name" />
+      <button onclick="addProject()">Add Project</button>
+    </div>
+
+
+    <!-- Add Task -->
+    <div class="add-task">
+      <input id="taskInput" placeholder="New task..." />
+      <select id="projectSelect">
+        <option value="">No Project</option>
+      </select>
+      <label>
+        <input type="checkbox" id="focusCheckbox" />
+        Focus
+      </label>
+      <button onclick="addTask()">Add</button>
+    </div>
+
+    <!-- Task List -->
+    <ul id="taskList"></ul>
+
+    <!-- Daily Note -->
+    <div class="daily-note">
+      <h2>Daily Note</h2>
+      <textarea id="dailyNote" placeholder="Write your note..."></textarea>
+      <button onclick="saveNote()">Save Note</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
