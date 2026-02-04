@@ -108,5 +108,8 @@ class SafeRequest {
   }
 }
 
-// Export singleton instance
+// Create singleton instance
 const safeRequest = new SafeRequest();
+
+// Export globally for vanilla JS usage
+window.safeRequest = safeRequest;

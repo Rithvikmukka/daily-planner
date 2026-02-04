@@ -118,12 +118,14 @@ class ConnectionManager {
   }
 }
 
-// Export singleton instance
 let connectionManager = null;
 
-function initConnectionManager(safeRequest) {
+function initConnectionManager(safeRequestInstance) {
   if (!connectionManager) {
-    connectionManager = new ConnectionManager(safeRequest);
+    connectionManager = new ConnectionManager(safeRequestInstance);
   }
   return connectionManager;
 }
+
+// Export initializer globally
+window.initConnectionManager = initConnectionManager;

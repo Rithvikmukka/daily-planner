@@ -1,27 +1,14 @@
-// =================== DEVICE ID ===================
-function getDeviceId() {
-  let id = localStorage.getItem("device_id");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("device_id", id);
-  }
-  return id;
+// =================== IMPORTS ===================
+// Note: In vanilla JS, we load scripts via HTML, so these are available globally
+
+// =================== INITIALIZE CONNECTION ===================
+if (!window.connectionManager) {
+  window.connectionManager = window.initConnectionManager(window.safeRequest);
 }
-const DEVICE_ID = getDeviceId();
-console.log("Planner Device ID:", DEVICE_ID);
 
-// =================== API FETCH WRAPPER ===================
-const API = window.location.origin;
-
-function apiFetch(path, options = {}) {
-  return fetch(`/api${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "X-Device-ID": DEVICE_ID,
-      ...(options.headers || {})
-    }
-  });
+// Start health monitoring if available
+if (window.connectionManager.startHealthChecks) {
+  window.connectionManager.startHealthChecks();
 }
 
 // =================== STATUS ===================
@@ -37,8 +24,8 @@ document.getElementById('date').innerText = today;
 // =================== PROJECTS ===================
 async function loadProjects() {
   try {
-    const res = await apiFetch("/projects");
-    const projects = await res.json();
+    setStatus("Loading projects...");
+    const projects = await safeRequest.request("/projects");
     const select = document.getElementById('projectSelect');
     select.innerHTML = '<option value="">No Project</option>';
     projects.forEach(p => {
@@ -47,29 +34,42 @@ async function loadProjects() {
       opt.innerText = p.name;
       select.appendChild(opt);
     });
-  } catch (err) {
-    console.error(err);
-    setStatus("Offline 🔴");
+    // Remove "Connected 🟢" - let connection manager handle status
+  } catch (error) {
+    console.error('Failed to load projects:', error);
+    setStatus("Failed to load projects");
   }
 }
 
 async function addProject() {
   const input = document.getElementById('projectName');
+  const button = input.nextElementSibling;
+  
   if (!input.value) return;
-  await apiFetch("/projects", {
-    method: "POST",
-    body: JSON.stringify({ name: input.value })
-  });
-  input.value = '';
-  loadProjects();
+  
+  try {
+    button.disabled = true;
+    button.textContent = "Adding...";
+    await safeRequest.request("/projects", {
+      method: "POST",
+      body: JSON.stringify({ name: input.value })
+    });
+    input.value = '';
+    loadProjects();
+  } catch (error) {
+    console.error('Failed to add project:', error);
+    setStatus("Failed to add project");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Add Project";
+  }
 }
 
 // =================== TASKS ===================
 async function loadTasks() {
   try {
-    const res = await apiFetch(`/tasks?date=${today}`);
-    if (!res.ok) throw new Error(await res.text());
-    const tasks = await res.json();
+    setStatus("Loading tasks...");
+    const tasks = await safeRequest.request(`/tasks?date=${today}`);
 
     const list = document.getElementById('taskList');
     list.innerHTML = '';
@@ -80,11 +80,18 @@ async function loadTasks() {
       checkbox.type = 'checkbox';
       checkbox.checked = t.completed === 1;
       checkbox.onchange = async () => {
-        await apiFetch(`/tasks/${t.id}`, {
-          method: "PUT",
-          body: JSON.stringify({ completed: checkbox.checked })
-        });
-        loadTasks();
+        try {
+          await safeRequest.request(`/tasks/${t.id}`, {
+            method: "PUT",
+            body: JSON.stringify({ completed: checkbox.checked })
+          });
+          loadTasks();
+        } catch (error) {
+          console.error('Failed to update task:', error);
+          setStatus("Failed to update task");
+          // Revert checkbox on error
+          checkbox.checked = !checkbox.checked;
+        }
       };
 
       const span = document.createElement('span');
@@ -94,28 +101,39 @@ async function loadTasks() {
       list.appendChild(li);
     });
 
-    setStatus("Connected 🟢");
-  } catch (err) {
-    console.error(err);
-    setStatus("Offline 🔴");
+    // Remove "Connected 🟢" - let connection manager handle status
+  } catch (error) {
+    console.error('Failed to load tasks:', error);
+    setStatus("Failed to load tasks");
   }
 }
 
 async function addTask() {
   const input = document.getElementById('taskInput');
+  const button = input.nextElementSibling.nextElementSibling;
   const project_id = document.getElementById('projectSelect').value || null;
   const is_focus = document.getElementById('focusCheckbox').checked ? 1 : 0;
 
   if (!input.value) return;
 
-  await apiFetch("/tasks", {
-    method: "POST",
-    body: JSON.stringify({ title: input.value, date: today, project_id, is_focus })
-  });
+  try {
+    button.disabled = true;
+    button.textContent = "Adding...";
+    await safeRequest.request("/tasks", {
+      method: "POST",
+      body: JSON.stringify({ title: input.value, date: today, project_id, is_focus })
+    });
 
-  input.value = '';
-  document.getElementById('focusCheckbox').checked = false;
-  loadTasks();
+    input.value = '';
+    document.getElementById('focusCheckbox').checked = false;
+    loadTasks();
+  } catch (error) {
+    console.error('Failed to add task:', error);
+    setStatus("Failed to add task");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Add";
+  }
 }
 
 // =================== DAILY NOTES ===================
@@ -124,39 +142,66 @@ let noteTimeout;
 noteInput.addEventListener('input', () => {
   clearTimeout(noteTimeout);
   noteTimeout = setTimeout(async () => {
-    await apiFetch("/notes", {
-      method: "POST",
-      body: JSON.stringify({ date: today, note: noteInput.value })
-    });
+    try {
+      setStatus("Saving note...");
+      await safeRequest.request("/notes", {
+        method: "POST",
+        body: JSON.stringify({ date: today, note: noteInput.value })
+      });
+      setStatus("Note saved");
+      setTimeout(() => {
+        // Remove status reset - let connection manager handle
+      }, 1000);
+    } catch (error) {
+      console.error('Failed to save note:', error);
+      setStatus("Failed to save note");
+    }
   }, 800);
 });
 
 async function loadNote() {
   try {
-    const res = await apiFetch(`/notes?date=${today}`);
-    const data = await res.json();
+    const data = await safeRequest.request(`/notes?date=${today}`);
     noteInput.value = data?.note || '';
-  } catch {}
+  } catch (error) {
+    console.error('Failed to load note:', error);
+    // Note loading failure is not critical, don't show error
+  }
 }
 
-// =================== AUTO SYNC ===================
-setInterval(() => {
-  loadTasks();
-  loadProjects();
-}, 5000);
-
-window.addEventListener("online", () => {
+// =================== CONNECTION EVENT HANDLING ===================
+window.connectionManager.on('onConnect', () => {
+  setStatus("Connected 🟢");
   loadTasks();
   loadProjects();
   loadNote();
 });
 
-window.addEventListener("focus", () => {
+window.connectionManager.on('onDisconnect', () => {
+  setStatus("Disconnected 🔴");
+});
+
+window.connectionManager.on('onReconnect', () => {
+  setStatus("Reconnected 🟢");
   loadTasks();
   loadProjects();
+  loadNote();
+});
+
+// =================== EVENT-BASED REFRESHES ===================
+window.addEventListener("online", () => {
+  window.connectionManager.checkConnection();
+});
+
+window.addEventListener("focus", () => {
+  if (window.connectionManager.isConnected()) {
+    loadTasks();
+    loadProjects();
+  }
 });
 
 // =================== INITIAL LOAD ===================
+// Load initial data
 loadProjects();
 loadTasks();
 loadNote();
