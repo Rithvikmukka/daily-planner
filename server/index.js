@@ -23,6 +23,11 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+// -------------------- UUID Helper --------------------
+function generateUUID() {
+  return crypto.randomUUID();
+}
+
 // -------------------- API ROUTES --------------------
 
 // Tasks
@@ -35,16 +40,19 @@ app.get('/api/tasks', (req, res) => {
 });
 
 app.post('/api/tasks', (req, res) => {
-  const { title, date, project_id, is_focus } = req.body;
+  const { id, title, date, project_id, is_focus } = req.body;
   const device_id = req.deviceId;
+  
+  // Use provided ID or generate new UUID
+  const taskId = id || generateUUID();
 
   db.run(
-    `INSERT INTO tasks (title, date, project_id, is_focus, device_id, updated_at)
-     VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))`,
-    [title, date, project_id || null, is_focus || 0, device_id],
+    `INSERT INTO tasks (id, title, date, project_id, is_focus, device_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'))`,
+    [taskId, title, date, project_id || null, is_focus || 0, device_id],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
-      res.json({ id: this.lastID });
+      res.json({ id: taskId });
     }
   );
 });
@@ -85,13 +93,17 @@ app.get('/api/projects', (req, res) => {
 });
 
 app.post('/api/projects', (req, res) => {
-  const { name } = req.body;
+  const { id, name } = req.body;
+  
+  // Use provided ID or generate new UUID
+  const projectId = id || generateUUID();
+  
   db.run(
-    `INSERT INTO projects (name) VALUES (?)`,
-    [name],
+    `INSERT INTO projects (id, name) VALUES (?, ?)`,
+    [projectId, name],
     function(err) {
       if (err) return res.status(500).json({ error: err.message });
-      res.json({ id: this.lastID });
+      res.json({ id: projectId });
     }
   );
 });
